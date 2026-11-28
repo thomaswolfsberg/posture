@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Holdningsanalyse</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#111a22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Holdning">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+/* VOICE: klinisk, rolig, præcis – et arbejdsredskab til fysioterapeuten
+   IDEA: holdningsgitteret på klinikkens væg – lodlinje, vandrette linjer, målte punkter
+   PICTURE: spillerens eget foto med lodlinje, punkter og målelinjer lagt ovenpå
+   COLOUR and TYPE: hvid/dyb blæk-grund, signalrød til målelinjer, blå til punkter; Manrope
+   LAYOUT: én kolonne på telefon; foto + målinger side om side på bred skærm */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1316);--panel:light-dark(#f3f5f7,#1a2025);--line:light-dark(#dde2e7,#2b333a);--ink:light-dark(#111a22,#e9eef2);--mut:light-dark(#5b6873,#9aa7b1);--acc:#e4572e;--pt:#2f6fdf;--ok:#1f8a5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 14px max(4vw,16px,env(safe-area-inset-left));border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.01em;flex:1}
+header .back{display:none}
+main{padding:20px max(4vw,16px,env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) max(4vw,16px,env(safe-area-inset-left));max-width:1240px;margin:0 auto}
+h2{font-size:30px;line-height:1.1;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 10px}
+.mut{color:var(--mut);font-size:14px}
+button,.btn{font:600 15px -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.ghost{background:none}
+button.danger{color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pt);outline-offset:2px}
+input,textarea,select{font:16px -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.list{display:grid;gap:8px;margin-top:14px}
+.item{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;text-align:left;width:100%;min-height:60px}
+.item:hover{border-color:var(--mut)}
+.item b{display:block;font-size:16px}
+.item .grow{flex:1}
+.av{width:40px;height:40px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:800;flex:none}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:14px 0}
+.tabs button{flex:none}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ed{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.ed{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.stage{background:var(--panel);border-radius:14px;padding:10px;text-align:center}
+.wrap{position:relative;display:inline-block;line-height:0;max-width:100%}
+.wrap img{display:block;max-width:100%;max-height:min(72vh,calc(100svh - 230px));border-radius:6px;user-select:none;-webkit-user-select:none}
+.wrap svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.loupe{position:absolute;width:130px;height:130px;border-radius:50%;border:3px solid var(--acc);box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;display:none;background:#000}
+.drop{padding:40px 16px;display:grid;gap:12px;justify-items:center}
+.drop svg{width:120px;height:200px}
+.hint{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--panel);margin:10px 0;line-height:1.4}
+.hint b{color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 10px;font-size:13px;border-radius:18px}
+.chip.on{background:var(--pt);color:#fff;border-color:var(--pt)}
+.chip.done::after{content:"✓";color:var(--ok);font-weight:800}
+.chip.on.done::after{color:#fff}
+.chip.ai{border-style:dashed}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
+.scroll{overflow-x:auto}
+.scroll table{min-width:520px}
+.tag{font-size:12px;color:var(--mut)}
+.status{font-size:14px;color:var(--mut);min-height:20px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal.open{display:flex}
+.box{background:var(--bg);border-radius:14px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px}
+.box p{margin:0}
+.warn{padding:10px 12px;border-radius:10px;border:1px solid var(--acc);color:var(--ink);font-size:14px;margin-bottom:12px}
+details{margin-top:18px;font-size:14px;color:var(--mut)}
+details p{margin:6px 0}
+@media(max-width:600px){h2{font-size:26px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-weight:600}.stack td.n{text-align:start}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.item,button{transition:border-color .15s,background .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <button class="ghost back" id="back" aria-label="Tilbage">← Tilbage</button>
+  <h1 id="htitle">Holdningsanalyse</h1>
+</header>
+<main id="app"><p class="mut">Indlæser…</p></main>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="jfile" accept="application/json,.json" hidden>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid36=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
+const today=()=>new Date().toISOString().slice(0,10);
+const dk=d=>{if(!d)return'';const [y,m,dd]=d.split('-');return `${+dd}/${+m}-${y}`};
+
+/* ---------- Landemærker ---------- */
+const VIEWS={
+ front:{name:'Forfra',lm:[
+  ['eyeR','Øje, højre','Midt i højre øje (personens højre)'],['eyeL','Øje, venstre','Midt i venstre øje'],
+  ['acrR','Akromion, højre','Yderste punkt på højre skulder (akromion)'],['acrL','Akromion, venstre','Yderste punkt på venstre skulder'],
+  ['asisR','SIAS, højre','Højre spina iliaca anterior superior'],['asisL','SIAS, venstre','Venstre spina iliaca anterior superior'],
+  ['kneeR','Patella, højre','Midt på højre knæskal'],['kneeL','Patella, venstre','Midt på venstre knæskal'],
+  ['ankR','Ankel, højre','Midt mellem malleolerne, højre'],['ankL','Ankel, venstre','Midt mellem malleolerne, venstre']]},
+ side:{name:'Fra siden',lm:[
+  ['tragus','Tragus','Tragus på øret'],['c7','C7','Processus spinosus på C7'],['acr','Akromion','Midt på akromion set fra siden'],
+  ['asis','SIAS','Spina iliaca anterior superior'],['psis','SIPS','Spina iliaca posterior superior'],
+  ['troch','Trochanter major','Toppen af trochanter major'],['knee','Knæ','Lateral knæledsspalte, midt'],['mall','Lateral malleol','Midt på lateral malleol']]},
+ back:{name:'Bagfra',lm:[
+  ['acrR','Akromion, højre','Yderste punkt på højre skulder (personens højre)'],['acrL','Akromion, venstre','Yderste punkt på venstre skulder'],
+  ['scapR','Scapula, højre','Angulus inferior på højre skulderblad'],['scapL','Scapula, venstre','Angulus inferior på venstre skulderblad'],
+  ['psisR','SIPS, højre','Højre spina iliaca posterior superior'],['psisL','SIPS, venstre','Venstre spina iliaca posterior superior'],
+  ['calfR','Underben, højre','Midt på underbenets bagside, ca. 15 cm over hælen, højre'],['htR','Hæl top, højre','Akillesseneinsertion, højre'],['hbR','Hæl bund, højre','Midt på hælens underkant, højre'],
+  ['calfL','Underben, venstre','Midt på underbenets bagside, ca. 15 cm over hælen, venstre'],['htL','Hæl top, venstre','Akillesseneinsertion, venstre'],['hbL','Hæl bund, venstre','Midt på hælens underkant, venstre']]}
+};
+const VKEYS=['front','side','back'];
+
+/* ---------- Geometri ---------- */
+const deg=r=>r*180/Math.PI;
+function tilt(R,L,lbl){ // hældning af linje ift. vandret
+  const a=deg(Math.atan2(Math.abs(R.y-L.y),Math.abs(R.x-L.x)));
+  const t=a<0.5?'Vandret':(R.y>L.y?'Højre side lavest':'Venstre side lavest');
+  return {label:lbl,v:a,unit:'°',txt:t};
+}
+function ang3(a,b,c){const v1=[a.x-b.x,a.y-b.y],v2=[c.x-b.x,c.y-b.y];const d=(v1[0]*v2[0]+v1[1]*v2[1])/(Math.hypot(...v1)*Math.hypot(...v2));return deg(Math.acos(Math.max(-1,Math.min(1,d))))}
+function lineX(a,c,y){return a.x+(c.x-a.x)*(y-a.y)/(c.y-a.y||1e-6)}
+function facingOf(v){ if(v.facing)return v.facing; const p=v.pts||{}; if(p.tragus&&p.c7)return p.tragus.x>=p.c7.x?1:-1; return 1;}
+
+function metrics(view,v){
+  const p=v.pts||{},out=[];
+  const has=(...k)=>k.every(x=>p[x]);
+  if(view==='front'){
+    if(has('eyeR','eyeL'))out.push({k:'f_head',...tilt(p.eyeR,p.eyeL,'Hovedhældning (øjenlinje)')});
+    if(has('acrR','acrL'))out.push({k:'f_sh',...tilt(p.acrR,p.acrL,'Skulderhældning')});
+    if(has('asisR','asisL'))out.push({k:'f_pel',...tilt(p.asisR,p.asisL,'Bækkenhældning (SIAS)')});
+    // personens højre står i billedets venstre side: medialt for højre = +x
+    [['R','højre',1],['L','venstre',-1]].forEach(([s,n,med])=>{
+      if(has('asis'+s,'knee'+s,'ank'+s)){
+        const a=p['asis'+s],k=p['knee'+s],c=p['ank'+s];
+        const dev=180-ang3(a,k,c);const m=(k.x-lineX(a,c,k.y))*med;
+        out.push({k:'f_knee'+s,label:'Knæakse, '+n,v:dev,unit:'°',txt:dev<1?'Lige':(m>0?'Valgus (knæ medialt)':'Varus (knæ lateralt)')});
+      }
+    });
+  }
+  if(view==='side'){
+    const f=facingOf(v);
+    if(has('tragus','c7')){const a=deg(Math.atan2(p.c7.y-p.tragus.y,(p.tragus.x-p.c7.x)*f));
+      out.push({k:'s_cva',label:'Kraniovertebral vinkel (CVA)',v:a,unit:'°',txt:a<50?'Under ca. 50°: tyder på fremskudt hoved (vejledende)':'Mindre vinkel = mere fremskudt hoved'});}
+    if(has('c7','acr')){const a=deg(Math.atan2(p.acr.y-p.c7.y,(p.acr.x-p.c7.x)*f));
+      out.push({k:'s_fsa',label:'Skuldervinkel (C7–akromion)',v:a,unit:'°',txt:'Mindre vinkel = mere fremskudt skulder'});}
+    if(has('asis','psis')){const a=deg(Math.atan2(p.asis.y-p.psis.y,Math.abs(p.asis.x-p.psis.x)));
+      out.push({k:'s_pel',label:'Bækkentilt (SIAS–SIPS)',v:Math.abs(a),unit:'°',txt:Math.abs(a)<0.5?'Vandret':(a>0?'Anterior tilt (SIAS lavest)':'Posterior tilt (SIPS lavest)')});}
+    if(p.mall)[['tragus','Tragus'],['acr','Akromion'],['troch','Trochanter'],['knee','Knæ']].forEach(([key,n])=>{
+      if(p[key]){const a=deg(Math.atan2((p[key].x-p.mall.x)*f,p.mall.y-p[key].y));
+        out.push({k:'s_pl_'+key,label:n+' ift. lodlinje',v:Math.abs(a),unit:'°',txt:Math.abs(a)<0.3?'På linjen':(a>0?'Foran lodlinjen':'Bag lodlinjen')});}
+    });
+    if(has('troch','knee','mall')){const dev=180-ang3(p.troch,p.knee,p.mall);const post=(p.knee.x-lineX(p.troch,p.mall,p.knee.y))*f<0;
+      out.push({k:'s_knee',label:'Knævinkel (sagittalt)',v:dev,unit:'°',txt:dev<1?'Strakt':(post?'Hyperekstension':'Fleksion')});}
+  }
+  if(view==='back'){
+    if(has('acrR','acrL'))out.push({k:'b_sh',...tilt(p.acrR,p.acrL,'Skulderhældning')});
+    if(has('scapR','scapL'))out.push({k:'b_sc',...tilt(p.scapR,p.scapL,'Scapulahøjde (angulus inf.)')});
+    if(has('psisR','psisL'))out.push({k:'b_pel',...tilt(p.psisR,p.psisL,'Bækkenhældning (SIPS)')});
+    // bagfra står personens højre i billedets højre side: lateralt for højre = +x
+    [['R','højre',1],['L','venstre',-1]].forEach(([s,n,lat])=>{
+      if(has('calf'+s,'ht'+s,'hb'+s)){const c=p['calf'+s],t=p['ht'+s],b=p['hb'+s];
+        const dev=180-ang3(c,t,b);const l=(b.x-lineX(c,t,b.y))*lat;
+        out.push({k:'b_heel'+s,label:'Hælvinkel, '+n,v:dev,unit:'°',txt:dev<1?'Neutral':(l>0?'Valgus (eversion)':'Varus (inversion)')});}
+    });
+  }
+  return out;
+}
+
+/* ---------- Tilstand ---------- */
+const S={db:null,aiOK:true,players:[],analyses:[],view:'home',pid:null,cur:null,tab:'front',sel:null,imgs:{},imgDirty:new Set(),dirty:false,grid:true,loaded:false,offline:false};
+/* ---------- Lokal lagring (IndexedDB på telefonen) ---------- */
+let IDB=null;
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('holdningsanalyse',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('docs',{keyPath:'id'});d.createObjectStore('imgs',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+const storeOf=id=>id.startsWith('i_')?'imgs':'docs';
+function idb(store,mode,fn){return new Promise((res,rej)=>{const t=IDB.transaction(store,mode),st=t.objectStore(store);const r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||{code:'quota_exceeded'});});}
+async function reload(){const all=await idb('docs','readonly',st=>st.getAll());S.players=all.filter(x=>x.type==='player'&&typeof x.name==='string');S.analyses=all.filter(x=>x.type==='analysis');S.loaded=true;if(S.view!=='edit')render();}
+const col=()=>({doc:id=>({
+  set:async d=>{await idb(storeOf(id),'readwrite',st=>st.put({...d,id}));await reload();},
+  delete:async()=>{await idb(storeOf(id),'readwrite',st=>st.delete(id));await reload();},
+  get:async()=>{const r=await idb(storeOf(id),'readonly',st=>st.get(id));return {exists:!!r,data:()=>r};}
+})});
+const player=id=>S.players.find(p=>p.id===id);
+
+/* ---------- Modal ---------- */
+function modal(html,bind){$('#mbox').innerHTML=html;$('#modal').classList.add('open');bind&&bind();}
+function closeModal(){$('#modal').classList.remove('open');}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+function ask(text,okTxt,fn){modal(`<p>${esc(text)}</p><div class="row" style="justify-content:flex-end"><button id="mN">Annuller</button><button class="acc" id="mY">${esc(okTxt)}</button></div>`,()=>{$('#mN').onclick=closeModal;$('#mY').onclick=()=>{closeModal();fn();};});}
+
+/* ---------- Navigation ---------- */
+function go(view,pid){S.view=view;if(pid!==undefined)S.pid=pid;render();window.scrollTo(0,0);}
+$('#back').onclick=()=>{
+  if(S.view==='edit'){ if(S.dirty)ask('Du har ændringer der ikke er gemt. Vil du kassere dem?','Kassér',()=>{S.dirty=false;go('player');}); else go('player'); }
+  else go('home');
+};
+
+function render(){
+  $('#back').style.display=S.view==='home'?'none':'inline-flex';
+  if(S.view==='home')renderHome();else if(S.view==='player')renderPlayer();else renderEdit();
+}
+
+/* ---------- Forside ---------- */
+let q='';
+function renderHome(){
+  $('#htitle').textContent='Holdningsanalyse';
+  const ps=S.players.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name,'da'));
+  $('#app').innerHTML=`
+   ${S.offline?'<div class="warn">Telefonens lager kunne ikke åbnes, så data kan ikke gemmes. Åbn appen i Safari eller Chrome (ikke i privat tilstand).</div>':''}
+   <h2>Spillere og klienter</h2>
+   <p class="mut">Vælg en person for at se tidligere analyser eller lave en ny.</p>
+   <div class="row" style="margin-top:14px"><input id="q" placeholder="Søg" value="${esc(q)}" style="flex:1 1 200px"><button class="pri" id="np">+ Ny person</button></div>
+   <div class="list">${!S.loaded?'<p class="mut">Henter data…</p>':ps.length?ps.map(p=>{const n=S.analyses.filter(a=>a.pid===p.id).length;
+     return `<button class="item" data-p="${esc(p.id)}"><span class="av">${esc(p.name.trim().slice(0,1).toUpperCase())}</span><span class="grow"><b>${esc(p.name)}</b><span class="mut">${n} ${n===1?'analyse':'analyser'}${p.note?' · '+esc(p.note):''}</span></span><span aria-hidden="true">›</span></button>`}).join('')
+     :`<div class="empty">${q?'Ingen match.':'Ingen personer endnu. Opret den første med “+ Ny person”.'}</div>`}</div>
+   <h3>Sikkerhedskopi</h3>
+   <p class="mut">Alt gemmes kun på denne telefon. Gem en sikkerhedskopi jævnligt, fx i Filer, iCloud eller Google Drev, så intet går tabt, hvis telefonen bliver væk eller skiftes ud.</p>
+   <div class="row"><button id="exp">Gem sikkerhedskopi</button><button id="imp">Indlæs sikkerhedskopi</button></div>`;
+  $('#q').oninput=e=>{q=e.target.value;const pos=e.target.selectionStart;renderHome();const i=$('#q');i.focus();i.setSelectionRange(pos,pos);};
+  $('#np').onclick=()=>editPlayer();
+  $('#exp').onclick=exportData;$('#imp').onclick=()=>$('#jfile').click();
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go('player',b.dataset.p));
+}
+function editPlayer(p){
+  modal(`<b>${p?'Redigér person':'Ny person'}</b><label>Navn<input id="pn" value="${esc(p?.name||'')}"></label><label>Note (fx hold, position)<input id="pno" value="${esc(p?.note||'')}"></label><div class="row" style="justify-content:flex-end"><button id="mN">Annuller</button><button class="pri" id="mY">Gem</button></div>`,()=>{
+    $('#pn').focus();$('#mN').onclick=closeModal;
+    $('#mY').onclick=async()=>{const name=$('#pn').value.trim();if(!name){$('#pn').focus();return;}
+      const id=p?.id||'p_'+uid36();const doc={type:'player',name,note:$('#pno').value.trim(),created:p?.created||Date.now()};
+      closeModal();
+      if(S.db){try{await col().doc(id).set(doc);}catch(e){showErr(e);}}
+      else{const i=S.players.findIndex(x=>x.id===id);if(i>=0)S.players[i]={id,...doc};else S.players.push({id,...doc});render();}
+      if(!p)go('player',id);
+    };});
+}
+function showErr(e){modal(`<p>${e&&e.code==='quota_exceeded'?'Lageret er fuldt. Slet gamle analyser og prøv igen.':'Kunne ikke gemme. Prøv igen om lidt.'}</p><div class="row" style="justify-content:flex-end"><button id="mN">OK</button></div>`,()=>$('#mN').onclick=closeModal);}
+
+/* ---------- Personside ---------- */
+function renderPlayer(){
+  const p=player(S.pid);if(!p){go('home');return;}
+  $('#htitle').textContent=p.name;
+  const as=S.analyses.filter(a=>a.pid===p.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
+  // udviklingstabel
+  const cols=as.slice(0,6),rows=new Map();
+  cols.forEach((a,ci)=>VKEYS.forEach(vk=>{const v=a.views?.[vk];if(!v)return;metrics(vk,v).forEach(m=>{if(!rows.has(m.k))rows.set(m.k,{label:VIEWS[vk].name+': '+m.label,vals:[]});rows.get(m.k).vals[ci]=m;});}));
+  $('#app').innerHTML=`
+   <h2>${esc(p.name)}</h2><p class="mut">${esc(p.note||'')}</p>
+   <div class="row" style="margin-top:12px"><button class="pri" id="na">+ Ny analyse</button><button id="ep">Redigér</button><button class="danger ghost" id="dp">Slet person</button></div>
+   <h3>Analyser</h3>
+   <div class="list">${as.length?as.map(a=>{const vs=VKEYS.filter(k=>a.views?.[k]&&Object.keys(a.views[k].pts||{}).length).map(k=>VIEWS[k].name).join(', ');
+     return `<button class="item" data-a="${esc(a.id)}"><span class="grow"><b>${esc(dk(a.date))}</b><span class="mut">${esc(vs||'Ingen punkter')}${a.note?' · '+esc(a.note.slice(0,60)):''}</span></span><span aria-hidden="true">›</span></button>`}).join('')
+     :'<div class="empty">Ingen analyser endnu.</div>'}</div>
+   ${rows.size&&cols.length>1?`<h3>Udvikling</h3><p class="mut">De seneste ${cols.length} analyser, nyeste først. Vinkler i grader.</p>
+   <div class="scroll"><table><thead><tr><th>Måling</th>${cols.map(a=>`<th style="text-align:right">${esc(dk(a.date))}</th>`).join('')}</tr></thead><tbody>
+   ${[...rows.values()].map(r=>`<tr><td>${esc(r.label)}</td>${cols.map((a,i)=>{const m=r.vals[i];return `<td class="n" title="${esc(m?.txt||'')}">${m?fmt(m.v)+'°<div class="tag">'+esc(short(m.txt))+'</div>':'–'}</td>`}).join('')}</tr>`).join('')}
+   </tbody></table></div>`:''}`;
+  $('#na').onclick=()=>openAnalysis(null);
+  $('#ep').onclick=()=>editPlayer(p);
+  $('#dp').onclick=()=>ask(`Slet ${p.name} og alle ${as.length} analyser? Det kan ikke fortrydes.`,'Slet',async()=>{
+    if(S.db){try{for(const a of as)await delAnalysis(a);await col().doc(p.id).delete();}catch(e){showErr(e);}}
+    else{S.analyses=S.analyses.filter(a=>a.pid!==p.id);S.players=S.players.filter(x=>x.id!==p.id);}
+    go('home');});
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>openAnalysis(S.analyses.find(a=>a.id===b.dataset.a)));
+}
+const short=t=>(t||'').replace(/ \(.*\)$/,'').replace(' side lavest',' lavest').replace('Under ca. 50°: tyder på fremskudt hoved (vejledende)','Under 50°').replace(/^Mindre vinkel.*$/,'');
+async function delAnalysis(a){for(const vk of VKEYS)if(a.views?.[vk]?.img)await col().doc('i_'+a.id+'_'+vk).delete();await col().doc(a.id).delete();}
+
+/* ---------- Analyse ---------- */
+async function openAnalysis(a){
+  S.cur=a?JSON.parse(JSON.stringify(a)):{id:'a_'+uid36(),type:'analysis',pid:S.pid,date:today(),note:'',views:{},created:Date.now()};
+  S.imgs={};S.imgDirty=new Set();S.dirty=false;S.tab='front';S.sel=null;
+  go('edit');
+  if(a&&S.db){for(const vk of VKEYS){if(a.views?.[vk]?.img){try{const d=await col().doc('i_'+a.id+'_'+vk).get();if(d.exists&&typeof d.data().src==='string'&&d.data().src.startsWith('data:image/'))S.imgs[vk]=d.data().src;}catch(e){}}}
+    if(S.view==='edit'&&S.cur.id===a.id)renderEdit();}
+}
+const V=()=>{const c=S.cur.views;if(!c[S.tab])c[S.tab]={pts:{}};return c[S.tab];};
+function nextUnplaced(){const lm=VIEWS[S.tab].lm,p=V().pts;const i=lm.findIndex(l=>!p[l[0]]);return i<0?null:lm[i][0];}
+
+function renderEdit(){
+  const p=player(S.pid);$('#htitle').textContent=(p?p.name:'')+' · analyse';
+  const c=S.cur;
+  $('#app').innerHTML=`
+   <div class="row"><label style="flex:0 1 200px">Dato<input type="date" id="dt" value="${esc(c.date)}"></label><div style="flex:1"></div><button class="pri" id="save">Gem analyse</button></div>
+   <div class="status" id="st"></div>
+   <div class="tabs" role="group">${VKEYS.map(k=>`<button data-t="${k}" aria-pressed="${S.tab===k}">${VIEWS[k].name}${c.views[k]&&Object.keys(c.views[k].pts||{}).length?' ✓':''}</button>`).join('')}</div>
+   <div class="ed"><div id="left"></div><div id="right"></div></div>
+   <label style="display:block;margin-top:18px">Noter til analysen<textarea id="note">${esc(c.note)}</textarea></label>
+   <div class="row" style="margin-top:12px"><button id="copy">Kopiér rapport</button>${S.analyses.some(a=>a.id===c.id)?'<button class="danger ghost" id="del">Slet analyse</button>':''}</div>`;
+  $('#dt').onchange=e=>{c.date=e.target.value;S.dirty=true;};
+  $('#note').oninput=e=>{c.note=e.target.value;S.dirty=true;};
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.sel=null;renderEdit();});
+  $('#save').onclick=save;
+  $('#copy').onclick=copyReport;
+  $('#del')&&($('#del').onclick=()=>ask('Slet denne analyse? Det kan ikke fortrydes.','Slet',async()=>{if(S.db){try{await delAnalysis(c);}catch(e){showErr(e);return;}}else S.analyses=S.analyses.filter(a=>a.id!==c.id);S.dirty=false;go('player');}));
+  renderStage();renderSide();
+}
+
+function silhouette(view){ // lille illustration til tom tilstand
+  const head=view==='side'?'<ellipse cx="64" cy="26" rx="13" ry="15"/><path d="M58 42h14l6 40-4 46 4 58h-12l-4-50-4 50H46l6-58-4-40z"/>':'<circle cx="60" cy="26" r="14"/><path d="M40 44h40l10 46-8 2-6-30v44l4 80H68l-8-62-8 62H40l4-80V62l-6 30-8-2z"/>';
+  return `<svg viewBox="0 0 120 200" aria-hidden="true"><line x1="60" y1="0" x2="60" y2="200" stroke="var(--acc)" stroke-dasharray="4 4"/>${[40,80,120,160].map(y=>`<line x1="0" y1="${y}" x2="120" y2="${y}" stroke="var(--line)"/>`).join('')}<g fill="var(--mut)" opacity=".55">${head}</g></svg>`;
+}
+
+function renderStage(){
+  const v=V(),src=S.imgs[S.tab];
+  if(!src){
+    $('#left').innerHTML=`<div class="stage"><div class="drop">${silhouette(S.tab)}<b>${VIEWS[S.tab].name}: intet billede</b><span class="mut" style="max-width:34ch">Personen står afslappet i hele figur, med kameraet i hoftehøjde og vinkelret på kroppen.</span><button class="pri" id="pick">Tag eller vælg billede</button></div></div>`;
+    $('#pick').onclick=()=>$('#file').click();return;
+  }
+  const W=v.w,H=v.h;
+  $('#left').innerHTML=`<div class="stage">
+    <div class="row" style="justify-content:center;margin-bottom:8px">${S.aiOK?'<button class="acc" id="ai">Find punkter med AI</button>':''}<button id="gr">${S.grid?'Skjul gitter':'Vis gitter'}</button><button id="rp">Nyt billede</button><button class="ghost danger" id="clr">Nulstil punkter</button></div>
+    <div class="hint" id="hint2" style="text-align:left"></div>
+    <div class="wrap" id="wrap"><img id="img" src="${esc(src)}" alt="Billede ${esc(VIEWS[S.tab].name.toLowerCase())}" draggable="false"><svg id="ov" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg><canvas class="loupe" id="lp" width="260" height="260"></canvas></div>
+    ${S.tab==='side'?`<div class="row" style="justify-content:center;margin-top:8px"><span class="mut">Personen vender mod:</span><button id="fL" aria-pressed="${facingOf(v)===-1}">◀ Venstre</button><button id="fR" aria-pressed="${facingOf(v)===1}">Højre ▶</button></div>`:''}
+  </div>`;
+  S.aiOK&&($('#ai').onclick=runAI);
+  $('#gr').onclick=()=>{S.grid=!S.grid;renderStage();};
+  $('#rp').onclick=()=>$('#file').click();
+  $('#clr').onclick=()=>ask('Fjern alle punkter på dette billede?','Nulstil',()=>{v.pts={};S.dirty=true;S.sel=null;renderStage();renderSide();});
+  if(S.tab==='side'){const setF=f=>{v.facing=f;S.dirty=true;renderStage();renderSide();};$('#fL').onclick=()=>setF(-1);$('#fR').onclick=()=>setF(1);
+    [$('#fL'),$('#fR')].forEach(b=>{if(b.getAttribute('aria-pressed')==='true'){b.style.background='var(--ink)';b.style.color='var(--bg)';}});}
+  bindOverlay();drawOverlay();
+}
+
+function renderSide(){
+  const v=V(),lm=VIEWS[S.tab].lm,p=v.pts||{};
+  if(!S.sel)S.sel=nextUnplaced();
+  const cur=lm.find(l=>l[0]===S.sel);
+  const ms=metrics(S.tab,v);
+  const hb=$('#hint2');if(hb)hb.innerHTML=cur?`Tryk på billedet for at sætte: <b>${esc(cur[1])}</b><br><span class="mut">${esc(cur[2])}</span>`:'Alle punkter er sat. Træk i et punkt for at justere det.';
+  const anyAI=Object.values(p).some(x=>x.ai);
+  $('#right').innerHTML=`
+   ${anyAI?'<div class="hint">Stiplede punkter er sat af AI og er kun et udgangspunkt. Kontrollér hvert punkt og træk det på plads, før du bruger tallene.</div>':''}
+   <div class="chips">${lm.map((l,i)=>`<button class="chip${p[l[0]]?' done':''}${S.sel===l[0]?' on':''}${p[l[0]]?.ai?' ai':''}" data-l="${l[0]}">${i+1}. ${esc(l[1])} </button>`).join('')}</div>
+   <h3>Målinger – ${esc(VIEWS[S.tab].name.toLowerCase())}</h3>
+   ${ms.length?`<table class="stack"><thead><tr><th>Måling</th><th style="text-align:right">Værdi</th><th>Tolkning</th></tr></thead><tbody>${ms.map(m=>`<tr><td>${esc(m.label)}</td><td class="n">${fmt(m.v)}${m.unit}</td><td>${esc(m.txt)}</td></tr>`).join('')}</tbody></table>`
+     :'<div class="empty">Målingerne vises her, når de nødvendige punkter er sat.</div>'}
+   <details><summary>Sådan beregnes tallene</summary>${explain(S.tab)}</details>`;
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.sel=b.dataset.l;renderSide();drawOverlay();});
+}
+function explain(t){
+  if(t==='front')return `<p>Hældninger er vinklen mellem linjen gennem de to punkter og vandret. Hvilken side der er lavest, angives ud fra personens egen højre/venstre.</p><p>Knæaksen er afvigelsen fra en lige linje SIAS–patella–ankel. SIAS bruges i stedet for hofteleddet, så tallet er en tilnærmelse og bedst egnet til at følge samme person over tid.</p><p>Alle tal er 2D-målinger på et foto: de påvirkes af kameravinkel, afstand og hvor præcist punkterne er sat.</p>`;
+  if(t==='side')return `<p>CVA er vinklen mellem vandret gennem C7 og linjen C7–tragus. Grænsen omkring 50° er vejledende.</p><p>Skuldervinklen er vinklen mellem vandret gennem C7 og linjen til akromion.</p><p>Lodlinjen går lodret op fra lateral malleol. For hvert punkt vises, hvor mange grader det ligger foran eller bag linjen, set fra malleolen. Bemærk at en ideel lodlinje typisk beskrives som liggende lidt foran lateral malleol.</p><p>Bækkentilt er vinklen mellem linjen SIAS–SIPS og vandret. En vis anterior tilt er normal.</p><p>Vælg hvilken vej personen vender, hvis appen gætter forkert.</p>`;
+  return `<p>Hældninger er vinklen mellem linjen gennem de to punkter og vandret, angivet ud fra personens egen højre/venstre.</p><p>Hælvinklen er vinklen mellem underbenets linje (underben → hæl top) og hælens linje (hæl top → hæl bund). Valgus betyder, at hælen vipper udad (eversion).</p><p>Alle tal er 2D-målinger på et foto og påvirkes af kameravinkel og punkternes placering.</p>`;
+}
+
+/* ---------- Overlay ---------- */
+function drawOverlay(){
+  const ov=$('#ov');if(!ov)return;
+  const v=V(),p=v.pts||{},W=v.w,H=v.h,sw=Math.max(W,H)*0.0035,r=Math.max(W,H)*0.011;
+  const L=(a,b,c='var(--acc)',d='')=>p[a]&&p[b]?`<line x1="${p[a].x}" y1="${p[a].y}" x2="${p[b].x}" y2="${p[b].y}" stroke="${c}" stroke-width="${sw}" ${d?`stroke-dasharray="${d}"`:''} stroke-linecap="round"/>`:'';
+  const vert=(x,c='var(--acc)')=>`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${c}" stroke-width="${sw}" stroke-dasharray="${sw*4} ${sw*3}"/>`;
+  let g='';
+  if(S.grid){const step=H/20;for(let y=step;y<H;y+=step)g+=`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#fff" stroke-opacity=".28" stroke-width="${sw*.5}"/>`;for(let x=step;x<W;x+=step)g+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#fff" stroke-opacity=".28" stroke-width="${sw*.5}"/>`;}
+  if(S.tab==='front'){g+=L('eyeR','eyeL')+L('acrR','acrL')+L('asisR','asisL')+L('asisR','kneeR','#f2c14e')+L('kneeR','ankR','#f2c14e')+L('asisL','kneeL','#f2c14e')+L('kneeL','ankL','#f2c14e');if(p.ankR&&p.ankL)g+=vert((p.ankR.x+p.ankL.x)/2);}
+  if(S.tab==='side'){if(p.mall)g+=vert(p.mall.x);g+=L('c7','tragus')+L('c7','acr','#f2c14e')+L('asis','psis')+L('troch','knee','#f2c14e')+L('knee','mall','#f2c14e');
+    if(p.c7){const f=facingOf(v);g+=`<line x1="${p.c7.x}" y1="${p.c7.y}" x2="${p.c7.x+f*W*0.18}" y2="${p.c7.y}" stroke="#fff" stroke-width="${sw*.7}" stroke-dasharray="${sw*2} ${sw*2}"/>`;}}
+  if(S.tab==='back'){g+=L('acrR','acrL')+L('scapR','scapL')+L('psisR','psisL')+L('calfR','htR','#f2c14e')+L('htR','hbR')+L('calfL','htL','#f2c14e')+L('htL','hbL');if(p.hbR&&p.hbL)g+=vert((p.hbR.x+p.hbL.x)/2);}
+  VIEWS[S.tab].lm.forEach(([k],i)=>{const q=p[k];if(!q)return;const on=S.sel===k;
+    g+=`<circle cx="${q.x}" cy="${q.y}" r="${on?r*1.5:r}" fill="${on?'var(--acc)':'var(--pt)'}" stroke="#fff" stroke-width="${sw}" ${q.ai?`stroke-dasharray="${sw*1.6} ${sw*1.2}"`:''}/>`;
+    g+=`<text x="${q.x+r*1.7}" y="${q.y+r*0.6}" font-size="${r*1.6}" font-weight="800" fill="#fff" stroke="#000" stroke-width="${sw*.6}" paint-order="stroke">${i+1}</text>`;});
+  ov.innerHTML=g;
+}
+let drag=null,placed=false;
+function bindOverlay(){
+  const ov=$('#ov');if(!ov)return;
+  const pos=e=>{const b=ov.getBoundingClientRect(),v=V();return {x:Math.max(0,Math.min(v.w,(e.clientX-b.left)/b.width*v.w)),y:Math.max(0,Math.min(v.h,(e.clientY-b.top)/b.height*v.h)),sx:e.clientX-b.left,sy:e.clientY-b.top,sc:b.width/v.w};};
+  ov.onpointerdown=e=>{
+    e.preventDefault();const v=V(),q=pos(e);let best=null,bd=24/q.sc;
+    for(const [k,pt] of Object.entries(v.pts))if(VIEWS[S.tab].lm.some(l=>l[0]===k)){const d=Math.hypot(pt.x-q.x,pt.y-q.y);if(d<bd){bd=d;best=k;}}
+    placed=false;
+    if(best){drag=best;S.sel=best;}
+    else if(S.sel){drag=S.sel;v.pts[drag]={x:q.x,y:q.y};placed=true;S.dirty=true;}
+    else return;
+    ov.setPointerCapture(e.pointerId);drawOverlay();loupe(q);
+  };
+  ov.onpointermove=e=>{if(!drag)return;const q=pos(e),v=V();v.pts[drag]={x:q.x,y:q.y};S.dirty=true;drawOverlay();loupe(q);};
+  const end=()=>{if(!drag)return;const was=drag;drag=null;$('#lp').style.display='none';
+    S.sel=placed?nextUnplaced():was;drawOverlay();renderSide();};
+  ov.onpointerup=end;ov.onpointercancel=end;
+}
+function loupe(q){
+  const c=$('#lp'),img=$('#img'),v=V();if(!c)return;
+  const size=130,zoom=2.5,r=size/(2*zoom*q.sc);
+  c.style.display='block';c.style.left=Math.max(-20,q.sx-size/2)+'px';
+  c.style.top=(q.sy-size-40<0?q.sy+40:q.sy-size-40)+'px';
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,260,260);
+  ctx.drawImage(img,(q.x-r)*img.naturalWidth/v.w,(q.y-r)*img.naturalHeight/v.h,2*r*img.naturalWidth/v.w,2*r*img.naturalHeight/v.h,0,0,260,260);
+  ctx.strokeStyle='#e4572e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(130,100);ctx.lineTo(130,160);ctx.moveTo(100,130);ctx.lineTo(160,130);ctx.stroke();
+}
+
+/* ---------- Billede ---------- */
+$('#jfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importData(f);};
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const bmp=await loadImg(f);let max=1000,qual=.75,url,w,h;
+    for(let i=0;i<6;i++){const s=Math.min(1,max/Math.max(bmp.width,bmp.height));w=Math.round(bmp.width*s);h=Math.round(bmp.height*s);
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(bmp,0,0,w,h);url=cv.toDataURL('image/jpeg',qual);
+      if(url.length<200000)break;max*=.85;qual=Math.max(.55,qual-.05);}
+    const v=V(),had=Object.keys(v.pts||{}).length;
+    if(had&&(v.w!==w||v.h!==h)){const sx=w/v.w,sy=h/v.h;for(const k in v.pts){v.pts[k].x*=sx;v.pts[k].y*=sy;}}
+    v.w=w;v.h=h;v.img=true;S.imgs[S.tab]=url;S.imgDirty.add(S.tab);S.dirty=true;S.sel=null;renderEdit();
+  }catch(err){modal('<p>Billedet kunne ikke åbnes. Prøv et JPG- eller PNG-billede.</p><div class="row" style="justify-content:flex-end"><button id="mN">OK</button></div>',()=>$('#mN').onclick=closeModal);}
+};
+function loadImg(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{res(i);};i.onerror=rej;i.src=u;});}
+function dataToBlob(u){const [h,b]=u.split(',');const bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]});}
+
+/* ---------- AI (MediaPipe Pose, kører på telefonen) ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+let poser=null,aiBusy=false;
+async function getPoser(){
+  if(poser)return poser;
+  const m=await import(MP+'/vision_bundle.mjs');
+  const fs=await m.FilesetResolver.forVisionTasks(MP+'/wasm');
+  poser=await m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'CPU'},runningMode:'IMAGE',numPoses:1});
+  return poser;
+}
+// Hvilke punkter AI kan sætte pr. billedvinkel. Resten sættes manuelt.
+const AI_KEYS={front:['eyeR','eyeL','acrR','acrL','asisR','asisL','kneeR','kneeL','ankR','ankL'],side:['tragus','acr','troch','knee','mall'],back:['acrR','acrL','psisR','psisL','calfR','calfL','hbR','hbL']};
+function mapPose(view,L,w,h){
+  const P=i=>({x:L[i].x*w,y:L[i].y*h,vis:L[i].visibility??1});
+  const out={};
+  // Højre/venstre afgøres ud fra placering i billedet: forfra står personens højre til venstre i billedet, bagfra til højre.
+  const pair=(a,b,kR,kL)=>{const A=P(a),B=P(b);const rFirst=view==='front'?A.x<B.x:A.x>B.x;out[kR]=rFirst?A:B;out[kL]=rFirst?B:A;};
+  if(view==='front'){pair(2,5,'eyeR','eyeL');pair(11,12,'acrR','acrL');pair(23,24,'asisR','asisL');pair(25,26,'kneeR','kneeL');pair(27,28,'ankR','ankL');}
+  if(view==='back'){pair(11,12,'acrR','acrL');pair(23,24,'psisR','psisL');pair(29,30,'hbR','hbL');
+    pair(25,26,'kR','kL');pair(27,28,'aR','aL');
+    ['R','L'].forEach(s=>{const k=out['k'+s],a=out['a'+s];out['calf'+s]={x:a.x+(k.x-a.x)*.3,y:a.y+(k.y-a.y)*.3};delete out['k'+s];delete out['a'+s];});}
+  if(view==='side'){const vis=ids=>ids.reduce((t,i)=>t+(L[i].visibility??0),0);
+    const left=vis([7,11,23,25,27])>=vis([8,12,24,26,28]);const [ear,sh,hip,kn,an]=left?[7,11,23,25,27]:[8,12,24,26,28];
+    out.tragus=P(ear);out.acr=P(sh);out.troch=P(hip);out.knee=P(kn);out.mall=P(an);out._facing=P(0).x>=P(ear).x?1:-1;}
+  return out;
+}
+async function runAI(){
+  if(aiBusy)return;const v=V(),src=S.imgs[S.tab];if(!src)return;
+  const go2=async()=>{
+    aiBusy=true;const b=$('#ai');b.disabled=true;b.textContent=poser?'AI arbejder…':'Henter AI-model…';
+    try{
+      const p=await getPoser();b.textContent='AI arbejder…';
+      const r=p.detect($('#img'));const L=r&&r.landmarks&&r.landmarks[0];
+      if(!L){aiMsg('AI kunne ikke finde en person på billedet. Sæt punkterne manuelt.');}
+      else{const m=mapPose(S.tab,L,v.w,v.h);
+        if(S.tab==='side'&&m._facing){v.facing=m._facing;}
+        for(const k of AI_KEYS[S.tab])if(m[k])v.pts[k]={x:Math.max(0,Math.min(v.w,m[k].x)),y:Math.max(0,Math.min(v.h,m[k].y)),ai:true};
+        S.dirty=true;S.sel=nextUnplaced();
+        const rest=VIEWS[S.tab].lm.filter(l=>!AI_KEYS[S.tab].includes(l[0])).map(l=>l[1]);
+        if(rest.length)aiMsg('AI har sat de punkter, den kan genkende. Disse skal du selv sætte: '+rest.join(', ')+'.');}
+    }catch(e){aiMsg(navigator.onLine?'AI-modellen kunne ikke startes på denne telefon. Sæt punkterne manuelt.':'AI-modellen skal hentes første gang, og det kræver internet. Prøv igen, når du er online.');}
+    aiBusy=false;renderStage();renderSide();
+  };
+  if(Object.keys(v.pts||{}).length)ask('AI erstatter de punkter, den kan sætte på dette billede. Fortsæt?','Fortsæt',go2);else go2();
+}
+function aiMsg(t){modal(`<p>${esc(t)}</p><div class="row" style="justify-content:flex-end"><button id="mN">OK</button></div>`,()=>$('#mN').onclick=closeModal);}
+
+/* ---------- Sikkerhedskopi ---------- */
+async function exportData(){
+  const docs=await idb('docs','readonly',st=>st.getAll()),imgs=await idb('imgs','readonly',st=>st.getAll());
+  const name='holdningsanalyse-backup-'+today()+'.json';
+  const file=new File([JSON.stringify({app:'holdningsanalyse',v:1,docs,imgs})],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
+async function importData(f){
+  try{const j=JSON.parse(await f.text());if(!j||j.app!=='holdningsanalyse'||!Array.isArray(j.docs))throw 0;
+    let n=0;
+    for(const d of j.docs)if(d&&typeof d.id==='string'&&(d.type==='player'||d.type==='analysis')){await idb('docs','readwrite',st=>st.put(d));n++;}
+    for(const d of (j.imgs||[]))if(d&&typeof d.id==='string'&&d.id.startsWith('i_')&&typeof d.src==='string'&&d.src.startsWith('data:image/'))await idb('imgs','readwrite',st=>st.put(d));
+    await reload();aiMsg(`Sikkerhedskopien er indlæst (${n} poster).`);
+  }catch(e){aiMsg('Filen kunne ikke læses som en sikkerhedskopi fra appen.');}
+}
+/* ---------- Gem / rapport ---------- */
+async function save(){
+  const c=S.cur,st=$('#st');
+  for(const vk of VKEYS){const v=c.views[vk];if(v&&!S.imgs[vk]&&!Object.keys(v.pts||{}).length)delete c.views[vk];}
+  if(!S.db){const i=S.analyses.findIndex(a=>a.id===c.id);const cp=JSON.parse(JSON.stringify(c));if(i>=0)S.analyses[i]=cp;else S.analyses.push(cp);S.dirty=false;st.textContent='Gemt midlertidigt (kun i denne visning).';return;}
+  const b=$('#save');b.disabled=true;st.textContent='Gemmer…';
+  try{
+    for(const vk of S.imgDirty)await col().doc('i_'+c.id+'_'+vk).set({type:'img',src:S.imgs[vk]});
+    S.imgDirty.clear();
+    const doc=JSON.parse(JSON.stringify(c));delete doc.id;doc.updated=Date.now();
+    await col().doc(c.id).set(doc);
+    S.dirty=false;if(!$('#del'))renderEdit();
+    $('#st').textContent='Gemt '+new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})+'.';
+  }catch(e){st.textContent='';showErr(e);}
+  b&&(b.disabled=false);
+}
+function copyReport(){
+  const c=S.cur,p=player(S.pid);let t=`Holdningsanalyse – ${p?p.name:''} – ${dk(c.date)}\n`;
+  for(const vk of VKEYS){const v=c.views[vk];if(!v)continue;const ms=metrics(vk,v);if(!ms.length)continue;t+=`\n${VIEWS[vk].name}\n`;ms.forEach(m=>t+=`- ${m.label}: ${fmt(m.v)}° (${m.txt})\n`);}
+  if(c.note)t+=`\nNoter\n${c.note}\n`;
+  const fallback=()=>modal(`<b>Rapport</b><textarea id="rt" style="min-height:240px">${esc(t)}</textarea><div class="row" style="justify-content:flex-end"><button id="mN">Luk</button></div>`,()=>{$('#rt').select();$('#mN').onclick=closeModal;});
+  try{navigator.clipboard.writeText(t).then(()=>{$('#st').textContent='Rapporten er kopieret.';},fallback);}catch(e){fallback();}
+}
+
+/* ---------- Opstart ---------- */
+render();
+(async()=>{
+  try{IDB=await idbOpen();S.db=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}await reload();}
+  catch(e){S.offline=true;S.loaded=true;render();}
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
