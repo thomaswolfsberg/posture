@@ -82,6 +82,17 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-
 details{margin-top:18px;font-size:14px;color:var(--mut)}
 details p{margin:6px 0}
 @media(max-width:600px){h2{font-size:26px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-weight:600}.stack td.n{text-align:start}.stack td:empty{display:none}}
+/* Kamera med vaterpas */
+.cam{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column;color:#fff}
+.cam.open{display:flex}
+.cam video{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
+.lvl{position:absolute;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35)}
+.lvlr{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid #fff}
+.lvld{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--acc)}
+.lvld.ok{background:var(--ok)}
+.camb{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:6px;justify-items:center;text-align:center;background:#000}
+.camt{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.camb .mut{color:#c9d1d7}
 @media(prefers-reduced-motion:no-preference){.item,button{transition:border-color .15s,background .15s}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -93,6 +104,7 @@ details p{margin:6px 0}
 </header>
 <main id="app"><p class="mut">Indlæser…</p></main>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<div class="cam" id="cam"><video id="camv" playsinline muted autoplay></video><div class="lvl" aria-hidden="true"><div class="lvlr"></div><div class="lvld" id="camd"></div></div><div class="camb"><div class="camt" id="camt">Starter kamera…</div><div class="mut" id="camn"></div><button id="camx">Annuller</button></div></div>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="jfile" accept="application/json,.json" hidden>
 <script>
@@ -316,19 +328,19 @@ function silhouette(view){ // lille illustration til tom tilstand
 function renderStage(){
   const v=V(),src=S.imgs[S.tab];
   if(!src){
-    $('#left').innerHTML=`<div class="stage"><div class="drop">${silhouette(S.tab)}<b>${VIEWS[S.tab].name}: intet billede</b><span class="mut" style="max-width:34ch">Personen står afslappet i hele figur, med kameraet i hoftehøjde og vinkelret på kroppen.</span><button class="pri" id="pick">Tag eller vælg billede</button></div></div>`;
-    $('#pick').onclick=()=>$('#file').click();return;
+    $('#left').innerHTML=`<div class="stage"><div class="drop">${silhouette(S.tab)}<b>${VIEWS[S.tab].name}: intet billede</b><span class="mut" style="max-width:34ch">Personen står afslappet i hele figur, med kameraet i hoftehøjde og vinkelret på kroppen.</span><button class="pri" id="pick">Tag eller vælg billede</button><button id="camo">Kamera med vaterpas</button></div></div>`;
+    $('#pick').onclick=()=>$('#file').click();$('#camo').onclick=openCam;return;
   }
   const W=v.w,H=v.h;
   $('#left').innerHTML=`<div class="stage">
-    <div class="row" style="justify-content:center;margin-bottom:8px">${S.aiOK?'<button class="acc" id="ai">Find punkter med AI</button>':''}<button id="gr">${S.grid?'Skjul gitter':'Vis gitter'}</button><button id="rp">Nyt billede</button><button class="ghost danger" id="clr">Nulstil punkter</button></div>
+    <div class="row" style="justify-content:center;margin-bottom:8px">${S.aiOK?'<button class="acc" id="ai">Find punkter med AI</button>':''}<button id="gr">${S.grid?'Skjul gitter':'Vis gitter'}</button><button id="rp">Nyt billede</button><button id="camo">Kamera med vaterpas</button><button class="ghost danger" id="clr">Nulstil punkter</button></div>
     <div class="hint" id="hint2" style="text-align:left"></div>
     <div class="wrap" id="wrap"><img id="img" src="${esc(src)}" alt="Billede ${esc(VIEWS[S.tab].name.toLowerCase())}" draggable="false"><svg id="ov" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg><canvas class="loupe" id="lp" width="260" height="260"></canvas></div>
     ${S.tab==='side'?`<div class="row" style="justify-content:center;margin-top:8px"><span class="mut">Personen vender mod:</span><button id="fL" aria-pressed="${facingOf(v)===-1}">◀ Venstre</button><button id="fR" aria-pressed="${facingOf(v)===1}">Højre ▶</button></div>`:''}
   </div>`;
   S.aiOK&&($('#ai').onclick=runAI);
   $('#gr').onclick=()=>{S.grid=!S.grid;renderStage();};
-  $('#rp').onclick=()=>$('#file').click();
+  $('#rp').onclick=()=>$('#file').click();$('#camo').onclick=openCam;
   $('#clr').onclick=()=>ask('Fjern alle punkter på dette billede?','Nulstil',()=>{v.pts={};S.dirty=true;S.sel=null;renderStage();renderSide();});
   if(S.tab==='side'){const setF=f=>{v.facing=f;S.dirty=true;renderStage();renderSide();};$('#fL').onclick=()=>setF(-1);$('#fR').onclick=()=>setF(1);
     [$('#fL'),$('#fR')].forEach(b=>{if(b.getAttribute('aria-pressed')==='true'){b.style.background='var(--ink)';b.style.color='var(--bg)';}});}
@@ -406,16 +418,81 @@ function loupe(q){
 $('#jfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importData(f);};
 $('#file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
+  let bmp;try{bmp=await loadImg(f);}catch(err){imgErr();return;}
+  useImage(bmp);
+};
+function imgErr(){modal('<p>Billedet kunne ikke åbnes. Prøv et JPG- eller PNG-billede.</p><div class="row" style="justify-content:flex-end"><button id="mN">OK</button></div>',()=>$('#mN').onclick=closeModal);}
+function useImage(bmp){
   try{
-    const bmp=await loadImg(f);let max=1000,qual=.75,url,w,h;
+    let max=1000,qual=.75,url,w,h;
     for(let i=0;i<6;i++){const s=Math.min(1,max/Math.max(bmp.width,bmp.height));w=Math.round(bmp.width*s);h=Math.round(bmp.height*s);
       const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(bmp,0,0,w,h);url=cv.toDataURL('image/jpeg',qual);
       if(url.length<200000)break;max*=.85;qual=Math.max(.55,qual-.05);}
     const v=V(),had=Object.keys(v.pts||{}).length;
     if(had&&(v.w!==w||v.h!==h)){const sx=w/v.w,sy=h/v.h;for(const k in v.pts){v.pts[k].x*=sx;v.pts[k].y*=sy;}}
     v.w=w;v.h=h;v.img=true;S.imgs[S.tab]=url;S.imgDirty.add(S.tab);S.dirty=true;S.sel=null;renderEdit();
-  }catch(err){modal('<p>Billedet kunne ikke åbnes. Prøv et JPG- eller PNG-billede.</p><div class="row" style="justify-content:flex-end"><button id="mN">OK</button></div>',()=>$('#mN').onclick=closeModal);}
-};
+  }catch(err){imgErr();}
+}
+
+/* ---------- Kamera med vaterpas ---------- */
+// Billedet tages automatisk, når telefonen har været inden for ±1° (til siden og frem/tilbage) i 2 sekunder.
+const LVL_MAX=1,LVL_HOLD=2000;
+const CAM={stream:null,g:null,beta:null,okSince:0,done:false,raf:0};
+async function openCam(){
+  // iPhone: tilladelse til bevægelsessensoren skal bedes om direkte ved et tryk
+  try{const req=[];
+    if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')req.push(DeviceMotionEvent.requestPermission());
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')req.push(DeviceOrientationEvent.requestPermission());
+    if(req.length){if((await Promise.all(req)).some(x=>x!=='granted')){aiMsg('Appen fik ikke lov til at bruge bevægelsessensoren, så vaterpasset kan ikke bruges. Brug “Tag eller vælg billede” i stedet.');return;}}}
+  catch(e){aiMsg('Appen fik ikke lov til at bruge bevægelsessensoren, så vaterpasset kan ikke bruges. Brug “Tag eller vælg billede” i stedet.');return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){aiMsg('Kameraet kan ikke åbnes i appen på denne telefon. Brug “Tag eller vælg billede” i stedet.');return;}
+  CAM.g=null;CAM.beta=null;CAM.okSince=0;CAM.done=false;
+  $('#cam').classList.add('open');$('#camt').textContent='Starter kamera…';$('#camn').textContent='';
+  try{CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1920}},audio:false});}
+  catch(e){closeCam();aiMsg('Kameraet kunne ikke åbnes. Giv appen adgang til kameraet, eller brug “Tag eller vælg billede”.');return;}
+  if(!$('#cam').classList.contains('open')){stopStream();return;}
+  const vid=$('#camv');vid.srcObject=CAM.stream;try{await vid.play();}catch(e){}
+  if(!$('#cam').classList.contains('open'))return;
+  window.addEventListener('devicemotion',onMotion);window.addEventListener('deviceorientation',onOrient);
+  CAM.raf=requestAnimationFrame(camTick);
+}
+function stopStream(){if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;}}
+function closeCam(){
+  window.removeEventListener('devicemotion',onMotion);window.removeEventListener('deviceorientation',onOrient);cancelAnimationFrame(CAM.raf);
+  stopStream();const vid=$('#camv');vid.srcObject=null;$('#cam').classList.remove('open');
+}
+$('#camx').onclick=closeCam;
+// Kameraet slukkes, hvis appen lukkes eller sendes i baggrunden
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('#cam').classList.contains('open'))closeCam();});
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null||a.y==null||a.z==null)return;
+  // Udjævn målingerne, så vaterpasset ikke flimrer
+  const k=.2;CAM.g=CAM.g?{x:CAM.g.x+(a.x-CAM.g.x)*k,y:CAM.g.y+(a.y-CAM.g.y)*k,z:CAM.g.z+(a.z-CAM.g.z)*k}:{x:a.x,y:a.y,z:a.z};
+}
+function onOrient(e){if(typeof e.beta==='number')CAM.beta=e.beta;}
+// Hældning ud fra tyngdekraften, når telefonen holdes lodret (portræt).
+// Fortegnet på akserne kan være modsat på iPhone og Android; det udlignes ved at gøre y-aksen positiv.
+function camTilt(g){const s=g.y<0?-1:1,x=g.x*s,y=g.y*s,z=g.z*s;
+  return {side:Math.atan2(x,y)*180/Math.PI,fwd:Math.atan2(z,Math.hypot(x,y))*180/Math.PI};}
+function camTick(now){
+  if(!$('#cam').classList.contains('open'))return;
+  CAM.raf=requestAnimationFrame(camTick);
+  const vid=$('#camv'),t=$('#camt'),n=$('#camn'),d=$('#camd');
+  if(!vid.videoWidth){t.textContent='Starter kamera…';return;}
+  if(!CAM.g||CAM.beta==null){t.textContent='Venter på bevægelsessensoren…';n.textContent='Kommer der ikke noget, kan vaterpasset ikke bruges på denne telefon. Brug “Tag eller vælg billede”.';return;}
+  // Telefonen på hovedet: intet billede (beta er 90° når toppen peger op og -90° når den peger ned)
+  if(CAM.beta<=0){CAM.okSince=0;d.classList.remove('ok');n.textContent='';t.textContent='Telefonen vender på hovedet – vend den';return;}
+  const r=camTilt(CAM.g),ok=Math.abs(r.side)<=LVL_MAX&&Math.abs(r.fwd)<=LVL_MAX;
+  const px=v=>Math.max(-48,Math.min(48,v*12));d.style.transform=`translate(${px(r.side)}px,${px(r.fwd)}px)`;d.classList.toggle('ok',ok);
+  n.textContent=`Til siden: ${fmt(Math.abs(r.side))}° · Frem/tilbage: ${fmt(Math.abs(r.fwd))}°`;
+  if(!ok){CAM.okSince=0;t.textContent='Ret telefonen op, så den er i vater';return;}
+  if(!CAM.okSince)CAM.okSince=now;
+  const left=LVL_HOLD-(now-CAM.okSince);
+  if(left>0){t.textContent='I vater – hold stille: '+Math.ceil(left/1000);return;}
+  if(CAM.done)return;CAM.done=true;
+  const cv=document.createElement('canvas');cv.width=vid.videoWidth;cv.height=vid.videoHeight;cv.getContext('2d').drawImage(vid,0,0);
+  closeCam();useImage(cv);
+}
 function loadImg(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{res(i);};i.onerror=rej;i.src=u;});}
 function dataToBlob(u){const [h,b]=u.split(',');const bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]});}
 
