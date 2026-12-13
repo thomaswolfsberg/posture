@@ -92,6 +92,7 @@ details p{margin:6px 0}
 .lvld.ok{background:var(--ok)}
 .camb{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:6px;justify-items:center;text-align:center;background:#000}
 .camt{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.camt.flip{transform:rotate(180deg)}
 .camb .mut{color:#c9d1d7}
 @media(prefers-reduced-motion:no-preference){.item,button{transition:border-color .15s,background .15s}}
 </style>
@@ -477,11 +478,11 @@ function camTilt(g){const s=g.y<0?-1:1,x=g.x*s,y=g.y*s,z=g.z*s;
 function camTick(now){
   if(!$('#cam').classList.contains('open'))return;
   CAM.raf=requestAnimationFrame(camTick);
-  const vid=$('#camv'),t=$('#camt'),n=$('#camn'),d=$('#camd');
+  const vid=$('#camv'),t=$('#camt'),n=$('#camn'),d=$('#camd');t.classList.remove('flip');
   if(!vid.videoWidth){t.textContent='Starter kamera…';return;}
   if(!CAM.g||CAM.beta==null){t.textContent='Venter på bevægelsessensoren…';n.textContent='Kommer der ikke noget, kan vaterpasset ikke bruges på denne telefon. Brug “Tag eller vælg billede”.';return;}
   // Telefonen på hovedet: intet billede (beta er 90° når toppen peger op og -90° når den peger ned)
-  if(CAM.beta<=0){CAM.okSince=0;d.classList.remove('ok');n.textContent='';t.textContent='Telefonen vender på hovedet – vend den';return;}
+  if(CAM.beta<=0){CAM.okSince=0;d.classList.remove('ok');n.textContent='';t.textContent='Telefonen vender på hovedet – vend den';t.classList.add('flip');return;}
   const r=camTilt(CAM.g),ok=Math.abs(r.side)<=LVL_MAX&&Math.abs(r.fwd)<=LVL_MAX;
   const px=v=>Math.max(-48,Math.min(48,v*12));d.style.transform=`translate(${px(r.side)}px,${px(r.fwd)}px)`;d.classList.toggle('ok',ok);
   n.textContent=`Til siden: ${fmt(Math.abs(r.side))}° · Frem/tilbage: ${fmt(Math.abs(r.fwd))}°`;
